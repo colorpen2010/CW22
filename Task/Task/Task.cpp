@@ -1,70 +1,64 @@
 #include <iostream>
-#include <cstring>
-#include <compare>
-#include <stdexcept>
+#include <iomanip>
 #include <windows.h>
 
-class MyString {
+class Time {
 private:
-    char* data;
-    size_t length;
+    int hours;
+    int minutes;
+    int seconds;
+
+    void normalize() {
+        if (seconds >= 60) {
+            minutes += seconds / 60;
+            seconds %= 60;
+        }
+        if (minutes >= 60) {
+            hours += minutes / 60;
+            minutes %= 60;
+        }
+    }
+
+    int toSeconds() const {
+        return hours * 3600 + minutes * 60 + seconds;
+    }
 
 public:
-    MyString(const char* text = "") {
-        length = std::strlen(text);
-        data = new char[length + 1];
-        std::strcpy(data, text);
+    Time(int h = 0, int m = 0, int s = 0) : hours(h), minutes(m), seconds(s) {
+        normalize();
     }
 
-    MyString(const MyString& other) {
-        length = other.length;
-        data = new char[length + 1];
-        std::strcpy(data, other.data);
+    Time operator+(const Time& other) const {
+        return Time(hours + other.hours, minutes + other.minutes, seconds + other.seconds);
     }
 
-    MyString& operator=(const MyString& other) {
-        if (this != &other) {
-            char* newData = new char[other.length + 1];
-            std::strcpy(newData, other.data);
-            delete[] data;
-            data = newData;
-            length = other.length;
+    Time operator-(const Time& other) const {
+        int difference = toSeconds() - other.toSeconds();
+        if (difference < 0) {
+            difference = 0;
         }
-        return *this;
+        return Time(difference / 3600, (difference % 3600) / 60, difference % 60);
     }
 
-    ~MyString() {
-        delete[] data;
-    }
-
-    bool operator==(const MyString& other) const {
-        return std::strcmp(data, other.data) == 0;
-    }
-
-    bool operator!=(const MyString& other) const {
-        return !(*this == other);
-    }
-
-    std::strong_ordering operator<=>(const MyString& other) const {
-        int result = std::strcmp(data, other.data);
-        if (result < 0) return std::strong_ordering::less;
-        if (result > 0) return std::strong_ordering::greater;
-        return std::strong_ordering::equal;
-    }
-
-    char& operator[](size_t index) {
-        if (index >= length) throw std::out_of_range("Index out of range");
-        return data[index];
-    }
-
-    const char& operator[](size_t index) const {
-        if (index >= length) throw std::out_of_range("Index out of range");
-        return data[index];
-    }
-
-    friend std::ostream& operator<<(std::ostream& output, const MyString& text) {
-        output << text.data;
+    friend std::ostream& operator<<(std::ostream& output, const Time& time) {
+        output << std::setfill('0') << std::setw(2) << time.hours << ':'
+               << std::setw(2) << time.minutes << ':'
+               << std::setw(2) << time.seconds << std::setfill(' ');
         return output;
+    }
+
+    friend std::istream& operator>>(std::istream& input, Time& time) {
+        int h, m, s;
+        if (input >> h) {
+            input >> std::ws;
+            if (input.peek() == ':') input.get();
+            if (!(input >> m)) return input;
+            input >> std::ws;
+            if (input.peek() == ':') input.get();
+            if (!(input >> s)) return input;
+            time = Time(h, m, s);
+        }
+        return input;
     }
 };
 
@@ -72,22 +66,21 @@ int main() {
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
 
-    MyString first("hello");
-    MyString second("world");
+    Time first;
+    Time second;
 
-    std::cout << "Первый текст: " << first << '\n';
-    std::cout << "Второй текст: " << second << '\n';
-    std::cout << "Первый символ: " << first[0] << '\n';
-    std::cout << "Строки равны: " << (first == second) << '\n';
-    std::cout << "Строки не равны: " << (first != second) << '\n';
+    std::cout << "Введіть перший час (години хвилини секунди або HH:MM:SS): ";
+    std::cin >> first;
+    std::cout << "Введіть другий час (години хвилини секунди або HH:MM:SS): ";
+    std::cin >> second;
 
-    if (first < second) {
-        std::cout << "Первая строка меньше второй\n";
-    } else if (first > second) {
-        std::cout << "Первая строка больше второй\n";
-    } else {
-        std::cout << "Строки равны\n";
-    }
+    Time sum = first + second;
+    Time difference = first - second;
+
+    std::cout << "Перший час: " << first << '\n';
+    std::cout << "Другий час: " << second << '\n';
+    std::cout << "Сума: " << sum << '\n';
+    std::cout << "Різниця: " << difference << '\n';
 
     return 0;
 }
